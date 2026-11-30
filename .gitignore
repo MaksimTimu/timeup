@@ -1,0 +1,5 @@
+.vercel
+.env*
+api/_app/uploads/*
+!api/_app/uploads/.gitkeep
+*.log

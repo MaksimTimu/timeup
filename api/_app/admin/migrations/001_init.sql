@@ -1,0 +1,138 @@
+-- TimeUp: структура базы данных (MySQL 5.7+ / MariaDB 10.4+), префикс таблиц tu_
+CREATE TABLE IF NOT EXISTS tu_cities (
+  id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  name VARCHAR(80) NOT NULL,
+  slug VARCHAR(80) NOT NULL UNIQUE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS tu_categories (
+  id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  name VARCHAR(80) NOT NULL,
+  slug VARCHAR(80) NOT NULL UNIQUE,
+  icon VARCHAR(8) NOT NULL DEFAULT '',
+  sort SMALLINT NOT NULL DEFAULT 0
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS tu_users (
+  id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  role ENUM('client','specialist','admin') NOT NULL DEFAULT 'client',
+  name VARCHAR(100) NOT NULL,
+  email VARCHAR(150) NOT NULL UNIQUE,
+  phone VARCHAR(20) NOT NULL DEFAULT '',
+  password_hash VARCHAR(255) NOT NULL,
+  status ENUM('active','blocked') NOT NULL DEFAULT 'active',
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS tu_specialists (
+  id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  user_id INT UNSIGNED NOT NULL UNIQUE,
+  city_id INT UNSIGNED NOT NULL,
+  category_id INT UNSIGNED NOT NULL,
+  district VARCHAR(100) NOT NULL DEFAULT '',
+  address VARCHAR(200) NOT NULL DEFAULT '',
+  about TEXT,
+  photo VARCHAR(255) NOT NULL DEFAULT '',
+  rating DECIMAL(3,2) NOT NULL DEFAULT 0,
+  reviews_count INT UNSIGNED NOT NULL DEFAULT 0,
+  is_approved TINYINT(1) NOT NULL DEFAULT 0,
+  CONSTRAINT fk_sp_user FOREIGN KEY (user_id) REFERENCES tu_users(id) ON DELETE CASCADE,
+  CONSTRAINT fk_sp_city FOREIGN KEY (city_id) REFERENCES tu_cities(id),
+  CONSTRAINT fk_sp_cat FOREIGN KEY (category_id) REFERENCES tu_categories(id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS tu_services (
+  id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  specialist_id INT UNSIGNED NOT NULL,
+  title VARCHAR(150) NOT NULL,
+  duration_min SMALLINT UNSIGNED NOT NULL DEFAULT 60,
+  price DECIMAL(10,2) NOT NULL,
+  is_active TINYINT(1) NOT NULL DEFAULT 1,
+  CONSTRAINT fk_sv_sp FOREIGN KEY (specialist_id) REFERENCES tu_specialists(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS tu_slots (
+  id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  specialist_id INT UNSIGNED NOT NULL,
+  service_id INT UNSIGNED NOT NULL,
+  starts_at DATETIME NOT NULL,
+  price DECIMAL(10,2) NOT NULL,
+  old_price DECIMAL(10,2) NOT NULL DEFAULT 0,
+  min_price DECIMAL(10,2) NOT NULL DEFAULT 0,
+  price_drop TINYINT(1) NOT NULL DEFAULT 0,
+  status ENUM('moderation','published','booked','done','removed','expired','rejected') NOT NULL DEFAULT 'moderation',
+  reject_reason VARCHAR(255) NOT NULL DEFAULT '',
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  KEY idx_slots_catalog (status, starts_at),
+  CONSTRAINT fk_sl_sp FOREIGN KEY (specialist_id) REFERENCES tu_specialists(id) ON DELETE CASCADE,
+  CONSTRAINT fk_sl_sv FOREIGN KEY (service_id) REFERENCES tu_services(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS tu_bookings (
+  id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  slot_id INT UNSIGNED NOT NULL,
+  client_id INT UNSIGNED NOT NULL,
+  price DECIMAL(10,2) NOT NULL,
+  status ENUM('active','confirmed','cancelled','done') NOT NULL DEFAULT 'active',
+  comment VARCHAR(255) NOT NULL DEFAULT '',
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  cancelled_at DATETIME NULL,
+  KEY idx_bk_slot (slot_id, status),
+  CONSTRAINT fk_bk_slot FOREIGN KEY (slot_id) REFERENCES tu_slots(id) ON DELETE CASCADE,
+  CONSTRAINT fk_bk_client FOREIGN KEY (client_id) REFERENCES tu_users(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS tu_payments (
+  id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  booking_id INT UNSIGNED NOT NULL,
+  amount DECIMAL(10,2) NOT NULL,
+  method ENUM('card','sbp','cash') NOT NULL DEFAULT 'card',
+  status ENUM('new','paid','refund') NOT NULL DEFAULT 'new',
+  paid_at DATETIME NULL,
+  CONSTRAINT fk_pm_bk FOREIGN KEY (booking_id) REFERENCES tu_bookings(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS tu_reviews (
+  id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  booking_id INT UNSIGNED NOT NULL UNIQUE,
+  rating TINYINT UNSIGNED NOT NULL,
+  text TEXT,
+  is_visible TINYINT(1) NOT NULL DEFAULT 1,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  CONSTRAINT fk_rv_bk FOREIGN KEY (booking_id) REFERENCES tu_bookings(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS tu_subscriptions (
+  id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  client_id INT UNSIGNED NOT NULL,
+  city_id INT UNSIGNED NOT NULL,
+  category_id INT UNSIGNED NULL,
+  max_price DECIMAL(10,2) NULL,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  CONSTRAINT fk_sb_client FOREIGN KEY (client_id) REFERENCES tu_users(id) ON DELETE CASCADE,
+  CONSTRAINT fk_sb_city FOREIGN KEY (city_id) REFERENCES tu_cities(id),
+  CONSTRAINT fk_sb_cat FOREIGN KEY (category_id) REFERENCES tu_categories(id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS tu_notifications (
+  id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  user_id INT UNSIGNED NOT NULL,
+  type VARCHAR(40) NOT NULL,
+  message VARCHAR(255) NOT NULL,
+  link VARCHAR(255) NULL,
+  is_read TINYINT(1) NOT NULL DEFAULT 0,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  KEY idx_nt_user (user_id, is_read),
+  CONSTRAINT fk_nt_user FOREIGN KEY (user_id) REFERENCES tu_users(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS tu_complaints (
+  id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  user_id INT UNSIGNED NOT NULL,
+  slot_id INT UNSIGNED NOT NULL,
+  text TEXT NOT NULL,
+  status ENUM('new','closed') NOT NULL DEFAULT 'new',
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  CONSTRAINT fk_cp_user FOREIGN KEY (user_id) REFERENCES tu_users(id) ON DELETE CASCADE,
+  CONSTRAINT fk_cp_slot FOREIGN KEY (slot_id) REFERENCES tu_slots(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

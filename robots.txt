@@ -1,0 +1,12 @@
+User-agent: *
+Disallow: /admin/
+Disallow: /api/
+Disallow: /cabinet.php
+Disallow: /pro.php
+Disallow: /book.php
+Disallow: /login.php
+Disallow: /*?*sort=
+Disallow: /*?*page=
+Clean-param: sort&page&q&max_price&date /catalog.php
+
+Sitemap: https://timeup-mt.vercel.app/sitemap.xml

@@ -1,0 +1,5 @@
+.git
+.env*
+api/_app/tests
+api/_app/admin/migrations
+*.md
