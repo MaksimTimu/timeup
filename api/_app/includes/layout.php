@@ -47,7 +47,15 @@ function page_start(array $p = []): void
 <?php endif; ?>
 <meta property="og:title" content="<?= e($title) ?>">
 <meta property="og:description" content="<?= e($desc) ?>">
-<meta property="og:type" content="website">
+<meta property="og:type" content="<?= e($p['og_type'] ?? 'website') ?>">
+<meta property="og:url" content="<?= e(base_url() . ($p['path'] ?? '')) ?>">
+<meta property="og:site_name" content="<?= e(TU_NAME) ?>">
+<meta property="og:locale" content="ru_RU">
+<meta property="og:image" content="<?= e(base_url() . 'img/og-image.png') ?>">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="TimeUp — горящие окна у мастеров рядом">
+<meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#1f2a5a">
 <link rel="icon" href="<?= e(asset('img/logo.svg')) ?>" type="image/svg+xml">
 <link rel="stylesheet" href="<?= e(asset('css/style.css')) ?>">
