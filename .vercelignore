@@ -1,5 +1,6 @@
 .git
 .env*
 api/_app/tests
-api/_app/admin/migrations
+api/_app/admin/migrations/*
+!api/_app/admin/migrations/005_test_data.sql
 *.md
